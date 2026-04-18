@@ -1,0 +1,44 @@
+{
+  "display_information": {
+    "name": "MLA Marketing",
+    "description": "Marketing Executive (PLACEHOLDER) — holds Stefan's marketing dictations in SuperKnowledge until the design sprint produces the sub-agent specs.",
+    "background_color": "#1a1a2e",
+    "long_description": "This Slack app is the placeholder Marketing Executive for Montenegro Luxury Association. Full marketing team (Trends Researcher, SEO, Email, Content, Social, Community) is intentionally deferred to a dedicated design sprint with founder Stefan Stešević. Until the sprint concludes, this app listens to Stefan's DMs and persists every message to SuperKnowledge (scoped to marketing_executive + heir + team_manager), so the future sub-agents inherit the full dictation history when built."
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "MLA Marketing",
+      "always_online": true
+    }
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "chat:write",
+        "chat:write.public",
+        "im:history",
+        "im:read",
+        "im:write",
+        "files:read",
+        "channels:read",
+        "users:read"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://mla-marketing-executive.up.railway.app/slack/marketing/events",
+      "bot_events": [
+        "message.im",
+        "file_shared"
+      ]
+    },
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://mla-marketing-executive.up.railway.app/slack/marketing/interactions"
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}
