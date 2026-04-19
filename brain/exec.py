@@ -22,8 +22,8 @@ import logging
 from datetime import datetime
 from typing import Optional
 
+import httpx
 import pytz
-from anthropic import AsyncAnthropic
 
 import config
 from state import redis_client
@@ -88,14 +88,39 @@ def _looks_english(text: str) -> bool:
     return any(m in f" {lower} " for m in english_markers)
 
 
-_client: Optional[AsyncAnthropic] = None
-
-
-def _anthropic() -> AsyncAnthropic:
-    global _client
-    if _client is None:
-        _client = AsyncAnthropic(api_key=config.ANTHROPIC_API_KEY)
-    return _client
+async def _gpt_paraphrase(system: str, user: str, max_tokens: int = 300) -> str:
+    """GPT-5.4 chat completion for the ack paraphrase (Stefan budget rule)."""
+    api_key = config.OPENAI_API_KEY
+    if not api_key:
+        return ""
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            r = await client.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": config.MARKETING_MODEL,
+                    "max_completion_tokens": max_tokens,
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user},
+                    ],
+                },
+            )
+            if r.status_code != 200:
+                logger.warning(f"marketing gpt non-200: {r.status_code}")
+                return ""
+            data = r.json()
+            choices = data.get("choices", [])
+            if not choices:
+                return ""
+            return (choices[0].get("message") or {}).get("content", "").strip()
+    except Exception as e:
+        logger.warning(f"marketing gpt call failed: {e}")
+        return ""
 
 
 def build_system_prompt(sk_context: str = "") -> str:
@@ -169,34 +194,17 @@ async def handle_message(
     except Exception:
         sk_context = ""
 
-    try:
-        client = _anthropic()
-        resp = await client.messages.create(
-            model=config.MARKETING_MODEL,
-            max_tokens=300,
-            system=build_system_prompt(sk_context=sk_context),
-            messages=[
-                {
-                    "role": "user",
-                    "content": (
-                        f"Stefan just wrote (paste below between triple backticks). "
-                        f"Reply ONLY with the brief placeholder acknowledgement "
-                        f"described in the system prompt. Keep to 3 sentences "
-                        f"max. End with this exact line on its own: {sk_note}\n\n"
-                        f"```\n{user_message[:2000]}\n```"
-                    ),
-                }
-            ],
-        )
-        text_parts = [
-            b.text for b in resp.content if getattr(b, "type", None) == "text"
-        ]
-        text = "\n".join(text_parts).strip()
-        if not text:
-            return f"{fallback}\n\n{sk_note}"
-        if sk_note not in text:
-            text = f"{text}\n\n{sk_note}"
-        return text
-    except Exception as e:
-        logger.warning(f"Sonnet ack paraphrase failed, using fallback: {e}")
+    system_prompt = build_system_prompt(sk_context=sk_context)
+    user_prompt = (
+        f"Stefan just wrote (paste below between triple backticks). "
+        f"Reply ONLY with the brief placeholder acknowledgement "
+        f"described in the system prompt. Keep to 3 sentences "
+        f"max. End with this exact line on its own: {sk_note}\n\n"
+        f"```\n{user_message[:2000]}\n```"
+    )
+    text = await _gpt_paraphrase(system_prompt, user_prompt, max_tokens=300)
+    if not text:
         return f"{fallback}\n\n{sk_note}"
+    if sk_note not in text:
+        text = f"{text}\n\n{sk_note}"
+    return text

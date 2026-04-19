@@ -25,10 +25,11 @@ def _optional(name: str, default: str = "") -> str:
 
 
 # ── AI ─────────────────────────────────────────────────────────────────────
-ANTHROPIC_API_KEY: str = _require("ANTHROPIC_API_KEY")
-# Placeholder uses Sonnet only — no heavy strategic reasoning until design
-# sprint produces sub-agent specs.
-MARKETING_MODEL: str = _optional("MARKETING_MODEL", "claude-sonnet-4-6-20251001")
+# Stefan budget rule 2026-04-19: GPT-5.4 default. ANTHROPIC_API_KEY retained
+# only as fallback; placeholder paraphrase now runs on GPT-5.4.
+OPENAI_API_KEY: str = _optional("OPENAI_API_KEY", "")
+ANTHROPIC_API_KEY: str = _optional("ANTHROPIC_API_KEY", "")
+MARKETING_MODEL: str = _optional("MARKETING_MODEL", "gpt-5.4")
 
 # ── API Security ───────────────────────────────────────────────────────────
 MARKETING_API_KEY: str = _require("MARKETING_API_KEY")
@@ -66,6 +67,7 @@ ORGANIZATION: str = "Montenegro Luxury Association"
 
 def validate_all() -> None:
     """Runtime validation; called in lifespan."""
-    assert ANTHROPIC_API_KEY
+    # GPT-5.4 default; accept either OPENAI or ANTHROPIC key so old env stays compatible
+    assert OPENAI_API_KEY or ANTHROPIC_API_KEY, "need OPENAI_API_KEY (preferred) or ANTHROPIC_API_KEY"
     assert MARKETING_API_KEY
     assert REDIS_URL
